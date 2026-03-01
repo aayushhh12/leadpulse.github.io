@@ -121,6 +121,7 @@
     .modal-actions .btn { flex: 1; }
     .empty-state { text-align: center; padding: 48px 24px; color: #71717a; }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
   <div class="app">
@@ -216,11 +217,17 @@
         <div class="stat-card"><div class="label">Qualified</div><div class="value" id="dashQualified">0</div></div>
       </div>
       <div class="chart-row">
-        <div class="chart-box"><span class="chart-placeholder">📈 Leads Over Time</span></div>
-        <div class="chart-box"><span class="chart-placeholder">🍩 Leads by Source</span></div>
+        <div class="chart-box">
+          <canvas id="leadsOverTime"></canvas>
+        </div>
+        <div class="chart-box">
+          <canvas id="leadsByStatus"></canvas>
+        </div>
       </div>
       <div class="chart-row">
-        <div class="chart-box"><span class="chart-placeholder">📊 Leads by Status</span></div>
+        <div class="chart-box">
+          <canvas id="leadsBySource"></canvas>
+        </div>
       </div>
     </section>
   </div>
@@ -278,6 +285,10 @@
     const STORAGE_KEY = 'leadpulse_leads';
     const STATUSES = ['New', 'Contacted', 'Qualified', 'Not Interested'];
     const SOURCES = ['Facebook', 'Google', 'Website', 'Twitter'];
+    // Chart variables (VERY IMPORTANT)
+    let timeChart = null;
+    let sourceChart = null;
+    let statusChart = null;
 
     // Default sample data
     const DEFAULT_LEADS = [
@@ -541,15 +552,100 @@
       const leads = getLeads();
       const qualified = leads.filter(l => l.status === 'Qualified').length;
       const total = leads.length;
+
       const weekAgo = new Date();
       weekAgo.setDate(weekAgo.getDate() - 7);
       const newThisWeek = leads.filter(l => new Date(l.createdAt) >= weekAgo).length;
 
       document.getElementById('dashTotal').textContent = total;
       document.getElementById('dashNew').textContent = newThisWeek;
-      document.getElementById('dashConversion').textContent = total ? Math.round((qualified / total) * 100) + '%' : '0%';
+      document.getElementById('dashConversion').textContent =
+        total ? Math.round((qualified / total) * 100) + '%' : '0%';
       document.getElementById('dashQualified').textContent = qualified;
-    }
+
+  // =========================
+  // 1️⃣ LEADS OVER TIME (Line Chart)
+  // =========================
+
+      const monthlyData = {};
+      leads.forEach(l => {
+        const month = l.createdAt.substring(0, 7);
+        monthlyData[month] = (monthlyData[month] || 0) + 1;
+      });
+
+      const months = Object.keys(monthlyData).sort();
+      const monthCounts = months.map(m => monthlyData[m]);
+
+      if (timeChart) timeChart.destroy();
+
+      timeChart = new Chart(
+        document.getElementById('leadsOverTime'),
+        {
+          type: 'line',
+          data: {
+            labels: months,
+            datasets: [{
+              label: 'Leads Per Month',
+              data: monthCounts,
+              borderColor: '#3b82f6',
+              backgroundColor: 'rgba(59,130,246,0.2)',
+              fill: true
+            }]
+          }
+        }
+      );
+
+  // =========================
+  // 2️⃣ LEADS BY SOURCE (Doughnut)
+  // =========================
+
+      const sourceCounts = {};
+      leads.forEach(l => {
+        sourceCounts[l.source] = (sourceCounts[l.source] || 0) + 1;
+      });
+
+      if (sourceChart) sourceChart.destroy();
+
+      sourceChart = new Chart(
+        document.getElementById('leadsBySource'),
+        {
+          type: 'doughnut',
+          data: {
+            labels: Object.keys(sourceCounts),
+            datasets: [{
+              data: Object.values(sourceCounts),
+              backgroundColor: ['#3b82f6','#22c55e','#a855f7','#f97316']
+            }]
+          }
+        }
+      );
+
+  // =========================
+  // 3️⃣ LEADS BY STATUS (Bar Chart)
+  // =========================
+
+      const statusCounts = {};
+      leads.forEach(l => {
+        statusCounts[l.status] = (statusCounts[l.status] || 0) + 1;
+      });
+
+      if (statusChart) statusChart.destroy();
+
+      statusChart = new Chart(
+        document.getElementById('leadsByStatus'),
+        {
+          type: 'bar',
+          data: {
+            labels: Object.keys(statusCounts),
+            datasets: [{
+              label: 'Leads',
+              data: Object.values(statusCounts),
+              backgroundColor: '#3b82f6'
+            }]
+        }
+      }
+    );
+  }
 
     function showScreen(name) {
       document.querySelectorAll('.screen-tabs button').forEach(b => b.classList.remove('active'));
@@ -581,3 +677,4 @@
   </script>
 </body>
 </html>
+
